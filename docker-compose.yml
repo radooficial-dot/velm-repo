@@ -1,0 +1,59 @@
+# velm-backend/docker-compose.yml
+# Sobe PostgreSQL + Redis localmente para desenvolvimento
+# Uso: docker-compose up -d
+# Depois: npm install && npx prisma migrate dev && npm run db:seed && npm run dev
+
+version: '3.9'
+
+services:
+
+  # ─── BANCO DE DADOS ────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: velm_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: velm_user
+      POSTGRES_PASSWORD: velm_senha_local
+      POSTGRES_DB: velm_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - velm_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U velm_user -d velm_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ─── CACHE / SESSÕES ───────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: velm_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - velm_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ─── REDIS COMMANDER (UI visual do Redis) ──────────────────
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: velm_redis_ui
+    restart: unless-stopped
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+
+volumes:
+  velm_postgres_data:
+  velm_redis_data:

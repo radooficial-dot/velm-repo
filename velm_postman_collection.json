@@ -1,0 +1,623 @@
+{
+  "info": {
+    "name": "Velm API — Coleção de Testes",
+    "description": "Coleção completa para validar todos os endpoints do Velm antes de ir a produção.\n\nComo usar:\n1. Importe este arquivo no Postman ou Insomnia\n2. Configure a variável {{BASE_URL}} = http://localhost:3001\n3. Execute os requests na ordem numérica",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "BASE_URL", "value": "http://localhost:3001" },
+    { "key": "ACCESS_TOKEN", "value": "" },
+    { "key": "REFRESH_TOKEN", "value": "" },
+    { "key": "TENANT_ID", "value": "" },
+    { "key": "ORDER_ID", "value": "" },
+    { "key": "ITEM_ID", "value": "" }
+  ],
+  "item": [
+
+    {
+      "name": "00 — Health Check",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "url": "{{BASE_URL}}/health"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Status ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+            ]}
+          }]
+        }
+      ]
+    },
+
+    {
+      "name": "01 — Autenticação",
+      "item": [
+        {
+          "name": "01.1 POST /api/auth/register — Criar lojista",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{BASE_URL}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ownerName\": \"João da Silva\",\n  \"email\": \"joao@pizzariabella.com\",\n  \"password\": \"Senha@Segura123\",\n  \"phone\": \"(17) 99999-0000\",\n  \"storeName\": \"Pizzaria Bella\",\n  \"nicho\": \"restaurante\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "pm.test('Tem tenantId', () => pm.expect(pm.response.json().tenantId).to.exist);",
+              "pm.collectionVariables.set('TENANT_ID', pm.response.json().tenantId);"
+            ]}
+          }]
+        },
+        {
+          "name": "01.2 POST /api/auth/login — Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{BASE_URL}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"joao@pizzariabella.com\",\n  \"password\": \"Senha@Segura123\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const r = pm.response.json();",
+              "pm.test('Tem accessToken', () => pm.expect(r.accessToken).to.exist);",
+              "pm.collectionVariables.set('ACCESS_TOKEN', r.accessToken);",
+              "pm.collectionVariables.set('REFRESH_TOKEN', r.refreshToken);"
+            ]}
+          }]
+        },
+        {
+          "name": "01.3 POST /api/auth/login — ERRO: senha errada",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{BASE_URL}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"joao@pizzariabella.com\",\n  \"password\": \"senhaerrada\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 401 (esperado)', () => pm.response.to.have.status(401));"
+            ]}
+          }]
+        },
+        {
+          "name": "01.4 POST /api/auth/refresh — Renovar token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{BASE_URL}}/api/auth/refresh",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{REFRESH_TOKEN}}\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "const r = pm.response.json();",
+              "pm.collectionVariables.set('ACCESS_TOKEN', r.accessToken);",
+              "pm.collectionVariables.set('REFRESH_TOKEN', r.refreshToken);"
+            ]}
+          }]
+        },
+        {
+          "name": "01.5 POST /api/auth/forgot-password — Reset",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{BASE_URL}}/api/auth/forgot-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"joao@pizzariabella.com\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200 (sempre, por segurança)', () => pm.response.to.have.status(200));"
+            ]}
+          }]
+        }
+      ]
+    },
+
+    {
+      "name": "02 — Perfil & Dashboard",
+      "item": [
+        {
+          "name": "02.1 GET /api/tenant/profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/tenant/profile"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Sem passwordHash', () => pm.expect(pm.response.json().passwordHash).to.not.exist);"
+            ]}
+          }]
+        },
+        {
+          "name": "02.2 PATCH /api/tenant/profile — Atualizar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{BASE_URL}}/api/tenant/profile",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"addressStreet\": \"Rua das Flores\",\n  \"addressNumber\": \"342\",\n  \"addressCity\": \"Assis\",\n  \"addressState\": \"SP\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]}
+          }]
+        },
+        {
+          "name": "02.3 GET /api/tenant/dashboard — Métricas",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/tenant/dashboard"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Tem metrics', () => pm.expect(pm.response.json().metrics).to.exist);"
+            ]}
+          }]
+        }
+      ]
+    },
+
+    {
+      "name": "03 — Cardápio",
+      "item": [
+        {
+          "name": "03.1 POST /api/menu/categories — Criar categoria",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{BASE_URL}}/api/menu/categories",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Pizzas\",\n  \"description\": \"Nossas deliciosas pizzas\",\n  \"sortOrder\": 0\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));"
+            ]}
+          }]
+        },
+        {
+          "name": "03.2 POST /api/menu/items — Criar item",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{BASE_URL}}/api/menu/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Pizza Calabresa\",\n  \"description\": \"Calabresa, mozzarela e orégano\",\n  \"priceCents\": 4800,\n  \"keywords\": [\"calabresa\", \"pizza calabresa\"],\n  \"variations\": [\n    {\"name\": \"Pequena\", \"price_delta\": -1000},\n    {\"name\": \"Grande\", \"price_delta\": 0}\n  ],\n  \"isFeatured\": true\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('ITEM_ID', pm.response.json().id);"
+            ]}
+          }]
+        },
+        {
+          "name": "03.3 GET /api/menu — Listar cardápio",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/menu"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]}
+          }]
+        },
+        {
+          "name": "03.4 PATCH /api/menu/items/:id/toggle — Pausar item",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/menu/items/{{ITEM_ID}}/toggle"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]}
+          }]
+        },
+        {
+          "name": "03.5 GET /api/menu/public/:slug — Cardápio público",
+          "request": {
+            "method": "GET",
+            "url": "{{BASE_URL}}/api/menu/public/pizzaria-bella"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200 ou 404', () => pm.expect([200,404]).to.include(pm.response.code));"
+            ]}
+          }]
+        }
+      ]
+    },
+
+    {
+      "name": "04 — Agente Otto",
+      "item": [
+        {
+          "name": "04.1 GET /api/agent/config — Ver configuração",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/agent/config"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Token MP não exposto', () => pm.expect(pm.response.json().mercadopagoToken).to.not.exist);"
+            ]}
+          }]
+        },
+        {
+          "name": "04.2 PATCH /api/agent/config — Configurar agente",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{BASE_URL}}/api/agent/config",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"agentName\": \"Bella\",\n  \"tone\": \"friendly\",\n  \"welcomeMessage\": \"Olá! Sou a Bella da Pizzaria Bella! 🍕 Como posso ajudar?\",\n  \"deliveryEnabled\": true,\n  \"deliveryRadiusKm\": 5,\n  \"deliveryFeeCents\": 400,\n  \"deliveryTimeMin\": 45,\n  \"paymentPix\": true,\n  \"paymentCard\": true,\n  \"paymentCash\": true\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]}
+          }]
+        },
+        {
+          "name": "04.3 GET /api/agent/conversations — Listar conversas",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/agent/conversations"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]}
+          }]
+        }
+      ]
+    },
+
+    {
+      "name": "05 — Pedidos",
+      "item": [
+        {
+          "name": "05.1 GET /api/orders — Listar pedidos",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/orders"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]}
+          }]
+        },
+        {
+          "name": "05.2 GET /api/orders/reports/summary — Relatório",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": {
+              "raw": "{{BASE_URL}}/api/orders/reports/summary?period=30",
+              "query": [{ "key": "period", "value": "30" }]
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Tem revenue', () => pm.expect(pm.response.json().revenue).to.exist);"
+            ]}
+          }]
+        }
+      ]
+    },
+
+    {
+      "name": "06 — Plano & Pagamento",
+      "item": [
+        {
+          "name": "06.1 GET /api/tenant/plan — Ver plano atual",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/tenant/plan"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Está em trial', () => pm.expect(pm.response.json().planStatus).to.eql('trial'));"
+            ]}
+          }]
+        },
+        {
+          "name": "06.2 POST /api/tenant/plan/checkout — Criar checkout Pro",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": "{{BASE_URL}}/api/tenant/plan/checkout",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planSlug\": \"pro\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200 (precisa de Stripe configurado)', () => pm.expect([200,500]).to.include(pm.response.code));",
+              "if (pm.response.code === 200) pm.test('Tem checkoutUrl', () => pm.expect(pm.response.json().checkoutUrl).to.exist);"
+            ]}
+          }]
+        }
+      ]
+    },
+
+    {
+      "name": "07 — WhatsApp",
+      "item": [
+        {
+          "name": "07.1 GET /api/tenant/whatsapp/status",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/tenant/whatsapp/status"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]}
+          }]
+        },
+        {
+          "name": "07.2 POST /api/tenant/whatsapp/connect — Gerar QR",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/tenant/whatsapp/connect"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('200 (precisa Evolution API) ou 500', () => pm.expect([200,500]).to.include(pm.response.code));"
+            ]}
+          }]
+        },
+        {
+          "name": "07.3 GET /api/whatsapp/customers — Listar clientes",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/whatsapp/customers"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]}
+          }]
+        }
+      ]
+    },
+
+    {
+      "name": "08 — Admin (dono do SaaS)",
+      "item": [
+        {
+          "name": "08.0 Login como admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{BASE_URL}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@velm.app\",\n  \"password\": \"Admin@Velm2026!\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('ACCESS_TOKEN', pm.response.json().accessToken);"
+            ]}
+          }]
+        },
+        {
+          "name": "08.1 GET /api/admin/dashboard",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/admin/dashboard"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Tem metrics', () => pm.expect(pm.response.json().metrics).to.exist);"
+            ]}
+          }]
+        },
+        {
+          "name": "08.2 GET /api/admin/tenants — Listar lojistas",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/admin/tenants"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Lista de tenants', () => pm.expect(pm.response.json().tenants).to.be.an('array'));"
+            ]}
+          }]
+        },
+        {
+          "name": "08.3 GET /api/admin/mrr-history — Histórico MRR",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/admin/mrr-history"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('12 meses', () => pm.expect(pm.response.json().length).to.eql(12));"
+            ]}
+          }]
+        },
+        {
+          "name": "08.4 GET /api/admin/churn-risk",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{ACCESS_TOKEN}}" }],
+            "url": "{{BASE_URL}}/api/admin/churn-risk"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));"
+            ]}
+          }]
+        },
+        {
+          "name": "08.5 ERRO: Lojista tentando acessar admin (isolamento)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer TOKEN_DE_LOJISTA_AQUI" }],
+            "url": "{{BASE_URL}}/api/admin/tenants"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 401 ou 403 (esperado — acesso negado)', () => pm.expect([401,403]).to.include(pm.response.code));"
+            ]}
+          }]
+        }
+      ]
+    },
+
+    {
+      "name": "09 — Segurança",
+      "item": [
+        {
+          "name": "09.1 Sem token — deve retornar 401",
+          "request": {
+            "method": "GET",
+            "url": "{{BASE_URL}}/api/tenant/profile"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 401 (sem token)', () => pm.response.to.have.status(401));"
+            ]}
+          }]
+        },
+        {
+          "name": "09.2 Token inválido — deve retornar 401",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer tokeninvalidoqualquer" }],
+            "url": "{{BASE_URL}}/api/tenant/profile"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('Status 401 (token inválido)', () => pm.response.to.have.status(401));"
+            ]}
+          }]
+        },
+        {
+          "name": "09.3 Rate limit login — 6ª tentativa deve ser bloqueada",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{BASE_URL}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"teste@teste.com\",\n  \"password\": \"errada\"\n}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('401 ou 429 (rate limit)', () => pm.expect([401,429]).to.include(pm.response.code));"
+            ]}
+          }]
+        }
+      ]
+    }
+  ]
+}
